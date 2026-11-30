@@ -273,6 +273,7 @@ const getHistory = async (req, res, next) => {
       .from('ai_generations')
       .select('*')
       .eq('user_id', req.user.id)
+      .is('deleted_at', null)
       .order('created_at', { ascending: false })
       .limit(50);
     if (error) throw error;
@@ -282,4 +283,7 @@ const getHistory = async (req, res, next) => {
   }
 };
 
-module.exports = { generateContent, getGrowthSuggestions, chat, getUsage, getHistory };
+const updateHistory = async (req, res, next) => { try { const output = String(req.body?.output || '').trim(); if (!output) return res.status(400).json({ success: false, message: 'output is required' }); const { data, error } = await req.supabase.from('ai_generations').update({ output, edited_at: new Date().toISOString() }).eq('id', req.params.id).eq('user_id', req.user.id).is('deleted_at', null).select().maybeSingle(); if (error) throw error; if (!data) return res.status(404).json({ success: false, message: 'Generation not found' }); res.json({ success: true, data }); } catch (e) { next(e); } };
+const deleteHistory = async (req, res, next) => { try { const { data, error } = await req.supabase.from('ai_generations').update({ deleted_at: new Date().toISOString() }).eq('id', req.params.id).eq('user_id', req.user.id).is('deleted_at', null).select('id').maybeSingle(); if (error) throw error; if (!data) return res.status(404).json({ success: false, message: 'Generation not found' }); res.json({ success: true, data }); } catch (e) { next(e); } };
+
+module.exports = { generateContent, getGrowthSuggestions, chat, getUsage, getHistory, updateHistory, deleteHistory };

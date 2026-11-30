@@ -41,6 +41,9 @@ const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
 const TermsOfService = lazy(() => import('./pages/TermsOfService'));
 const Waitlist = lazy(() => import('./pages/Waitlist'));
 const AdminWaitlist = lazy(() => import('./pages/AdminWaitlist'));
+const Collaborations = lazy(() => import('./pages/Collaborations'));
+const Services = lazy(() => import('./pages/Services'));
+const Monetization = lazy(() => import('./pages/Monetization'));
 
 import { motion } from "framer-motion";
 
@@ -113,6 +116,9 @@ function App() {
                         <Route path="/automation" element={<ProtectedRoute><DashboardLayout><Automation /></DashboardLayout></ProtectedRoute>} />
                         <Route path="/billing" element={MEMBERSHIP_UI_ENABLED ? <ProtectedRoute><DashboardLayout><Billing /></DashboardLayout></ProtectedRoute> : <Navigate to="/" replace />} />
                         <Route path="/messages" element={<ProtectedRoute><DashboardLayout><Messages /></DashboardLayout></ProtectedRoute>} />
+                        <Route path="/collaborations" element={<ProtectedRoute allowedRoles={['creator', 'brand']}><DashboardLayout><Collaborations /></DashboardLayout></ProtectedRoute>} />
+                        <Route path="/services" element={<ProtectedRoute allowedRoles={['creator', 'brand']}><DashboardLayout><Services /></DashboardLayout></ProtectedRoute>} />
+                        <Route path="/monetization" element={<ProtectedRoute allowedRoles={['creator', 'brand']}><DashboardLayout><Monetization /></DashboardLayout></ProtectedRoute>} />
                         <Route path="/notifications" element={<ProtectedRoute><DashboardLayout><Notifications /></DashboardLayout></ProtectedRoute>} />
                         <Route path="/integrations" element={<ProtectedRoute><DashboardLayout><Integrations /></DashboardLayout></ProtectedRoute>} />
                         <Route path="/team" element={<ProtectedRoute><DashboardLayout><Team /></DashboardLayout></ProtectedRoute>} />

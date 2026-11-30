@@ -21,6 +21,7 @@ const navGroups = [
       { to: '/subscriptions', icon: <CreditCard size={16} />, label: 'Subscriptions' },
       { to: '/campaigns', icon: <Megaphone size={16} />, label: 'Campaigns' },
       { to: '/leads', icon: <Target size={16} />, label: 'Leads' },
+      { to: '/operations', icon: <CreditCard size={16} />, label: 'Operations' },
     ]
   },
   {

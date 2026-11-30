@@ -34,11 +34,22 @@ export const getVerificationRequest = (id) => api.get(`/api/verify/admin/request
 export const deleteVerificationDocument = (id, documentId) => api.delete(`/api/verify/admin/requests/${id}/documents/${documentId}`)
 export const decideVerificationRequest = (id, data) => api.patch(`/api/verify/admin/requests/${id}/decision`, data)
 export const getCampaigns = () => api.get('/api/admin/campaigns')
+export const reviewCampaign = (id, decision, feedback = '') => api.patch(`/api/admin/campaign/${id}/review`, { decision, feedback })
 export const getLeads = () => api.get('/api/admin/leads')
 export const getFeedback = () => api.get('/api/feedback')
 export const updateFeedback = (id, status) => api.patch(`/api/feedback/${id}`, { status })
 export const getBillingHistory = () => api.get('/api/billing/history')
 export const getAnalytics = () => api.get('/api/analytics')
 export const getHealth = () => api.get('/health')
+export const getAdminOperations = () => Promise.all([
+  api.get('/api/admin/affiliate-opportunities'), api.get('/api/admin/digital-products'), api.get('/api/services/moderation/all'),
+  api.get('/api/financial/admin/refunds'), api.get('/api/financial/admin/payouts'), api.get('/api/financial/admin/disputes')
+]).then(([affiliates, products, services, refunds, payouts, disputes]) => ({ data: { data: { affiliates: affiliates.data.data || [], products: products.data.data || [], services: services.data.data || [], refunds: refunds.data.data || [], payouts: payouts.data.data || [], disputes: disputes.data.data || [] } } }))
+export const reviewAffiliateOpportunity = (id, status) => api.patch(`/api/admin/affiliate-opportunity/${id}/review`, { status })
+export const reviewDigitalProduct = (id, status) => api.patch(`/api/admin/digital-product/${id}/review`, { status })
+export const reviewService = (id, status) => api.patch(`/api/services/moderation/${id}`, { status })
+export const decideRefund = (id, decision) => api.patch(`/api/financial/admin/refunds/${id}`, { decision })
+export const decidePayout = (id, decision) => api.patch(`/api/financial/admin/payouts/${id}`, { decision })
+export const decideDispute = (id, status, resolution) => api.patch(`/api/financial/admin/disputes/${id}`, { status, resolution })
 
 export default api

@@ -1,5 +1,5 @@
 const express = require('express');
-const { authenticate } = require('../../middleware/auth');
+const { authenticate, authorize } = require('../../middleware/auth');
 const router = express.Router();
 
 router.get('/summary', authenticate, async (req, res, next) => {
@@ -42,6 +42,9 @@ router.get('/summary', authenticate, async (req, res, next) => {
     return next(error);
   }
 });
+
+router.get('/revenue/history', authenticate, async (req, res, next) => { try { const { data, error } = await req.supabase.from('revenue_snapshots').select('*').eq('owner_id', req.user.id).order('snapshot_date', { ascending: true }); if (error) throw error; res.json({ success: true, data: data || [] }); } catch (e) { next(e); } });
+router.post('/revenue/snapshots', authenticate, authorize('admin'), async (req, res, next) => { try { const snapshotDate = req.body?.snapshotDate || new Date().toISOString().slice(0, 10); const end = new Date(`${snapshotDate}T23:59:59.999Z`).toISOString(); const { data: earnings, error } = await require('../../config/supabase').supabase.from('creator_earnings').select('creator_id,gross_amount,platform_fee,net_amount,currency,created_at').lte('created_at', end); if (error) throw error; const grouped = new Map(); for (const row of earnings || []) { const key = `${row.creator_id}:${row.currency}`; const current = grouped.get(key) || { owner_id: row.creator_id, currency: row.currency, gross_amount: 0, fees_amount: 0, commissions_amount: 0, net_amount: 0 }; current.gross_amount += Number(row.gross_amount); current.fees_amount += Number(row.platform_fee); current.net_amount += Number(row.net_amount); grouped.set(key, current); } const created = []; for (const snapshot of grouped.values()) { const { data: existing } = await require('../../config/supabase').supabase.from('revenue_snapshots').select('id').match({ owner_id: snapshot.owner_id, snapshot_date: snapshotDate, currency: snapshot.currency }).maybeSingle(); if (existing) continue; const { data, error: insertError } = await require('../../config/supabase').supabase.from('revenue_snapshots').insert({ ...snapshot, snapshot_date: snapshotDate }).select().single(); if (insertError) throw insertError; created.push(data); } res.status(201).json({ success: true, data: created }); } catch (e) { next(e); } });
 
 router.get('/campaign/:id', authenticate, async (req, res, next) => {
   try {

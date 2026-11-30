@@ -11,7 +11,7 @@ export interface Campaign {
   requirements: string;
   deadline?: string;
   image: string;
-  status: 'draft' | 'open' | 'active' | 'paused' | 'closed' | 'completed' | 'cancelled';
+  status: 'draft' | 'pending_review' | 'changes_requested' | 'rejected' | 'approved' | 'open' | 'active' | 'paused' | 'closed' | 'completed' | 'cancelled';
   createdAt: string;
 }
 
@@ -61,6 +61,11 @@ export const createCampaign = async (data: {
 // ─── Brand: update campaign ───────────────────────────────────────────────────
 export const updateCampaign = async (id: string, data: Partial<Campaign>) => {
   const res = await API.put(`/api/market/campaign/${id}`, data);
+  return res.data;
+};
+
+export const submitCampaignForReview = async (id: string) => {
+  const res = await API.post(`/api/market/campaign/${id}/submit-review`);
   return res.data;
 };
 

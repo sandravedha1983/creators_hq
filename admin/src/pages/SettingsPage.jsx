@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import Topbar from '../components/Topbar'
+import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { Shield, Server, Key, Globe, Save, CheckCircle } from 'lucide-react'
 
 export default function SettingsPage() {
+  const { user } = useAuth()
   const { toast } = useToast()
   const [apiUrl, setApiUrl] = useState(import.meta.env.VITE_API_URL || 'http://localhost:5000')
   const [saving, setSaving] = useState(false)
@@ -60,7 +62,7 @@ export default function SettingsPage() {
 
               <div className="form-group">
                 <label className="form-label">Admin Email</label>
-                <input className="form-input" defaultValue="admin@creatorshq.ai" readOnly style={{ opacity: 0.6 }} />
+                <input className="form-input" value={user?.email || ''} readOnly style={{ opacity: 0.6 }} />
               </div>
 
               <div className="form-group">

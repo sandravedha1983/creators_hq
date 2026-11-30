@@ -25,7 +25,8 @@ import {
     Search,
     Menu,
     ChevronDown,
-    CheckCircle2
+    CheckCircle2,
+    BriefcaseBusiness
 } from "lucide-react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { motion } from "framer-motion"
@@ -47,6 +48,9 @@ const menuConfigs: Record<UserRole, { icon: any, label: string, path: string }[]
         ...(MEMBERSHIP_UI_ENABLED ? [{ icon: CreditCard, label: "Billing", path: "/billing" }] : []),
         { icon: Sparkles, label: "AI Studio", path: "/ai-studio" },
         { icon: MessageSquare, label: "Messages", path: "/messages" },
+        { icon: CheckCircle2, label: "Collaborations", path: "/collaborations" },
+        { icon: BriefcaseBusiness, label: "Services", path: "/services" },
+        { icon: CreditCard, label: "Monetization", path: "/monetization" },
     ],
     brand: [
         { icon: LayoutDashboard, label: "Brand Overview", path: "/brand-dashboard" },
@@ -57,6 +61,9 @@ const menuConfigs: Record<UserRole, { icon: any, label: string, path: string }[]
         { icon: Bell, label: "Activity", path: "/notifications" },
         { icon: BarChart3, label: "Campaign Data", path: "/analytics" },
         { icon: MessageSquare, label: "Messages", path: "/messages" },
+        { icon: CheckCircle2, label: "Collaborations", path: "/collaborations" },
+        { icon: BriefcaseBusiness, label: "Services", path: "/services" },
+        { icon: CreditCard, label: "Monetization", path: "/monetization" },
     ],
     admin: [
         { icon: LayoutDashboard, label: "Admin View", path: "/admin/dashboard" },

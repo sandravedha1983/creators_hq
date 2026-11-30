@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { getCampaigns } from '../api'
+import { getCampaigns, reviewCampaign } from '../api'
 import Topbar from '../components/Topbar'
 import { Megaphone, Calendar, Users, Activity } from 'lucide-react'
 
 export default function CampaignsPage() {
   const [campaigns, setCampaigns] = useState([])
   const [loading, setLoading] = useState(true)
+  const [reviewing, setReviewing] = useState(null)
 
   const fetchData = async () => {
     setLoading(true)
@@ -17,6 +18,21 @@ export default function CampaignsPage() {
   }
 
   useEffect(() => { fetchData() }, [])
+
+  const moderate = async (campaign, decision) => {
+    const feedback = window.prompt(decision === 'approved' ? 'Optional approval note' : 'Required feedback for the brand')
+    if (feedback === null) return
+    if (decision !== 'approved' && !feedback.trim()) return
+    setReviewing(campaign.id)
+    try {
+      await reviewCampaign(campaign.id, decision, feedback)
+      await fetchData()
+    } catch (error) {
+      window.alert(error?.response?.data?.message || 'Campaign review failed')
+    } finally {
+      setReviewing(null)
+    }
+  }
 
   const active   = campaigns.filter(c => c.status === 'active').length
   const closed   = campaigns.filter(c => c.status === 'closed').length
@@ -65,11 +81,12 @@ export default function CampaignsPage() {
                     <th>Budget</th>
                     <th>Category</th>
                     <th>Created</th>
+                    <th>Review</th>
                   </tr>
                 </thead>
                 <tbody>
                   {campaigns.map(c => (
-                    <tr key={c._id}>
+                    <tr key={c.id}>
                       <td>
                         <div>
                           <div className="user-name">{c.title || c.name || 'Untitled Campaign'}</div>
@@ -102,7 +119,16 @@ export default function CampaignsPage() {
                       </td>
                       <td>{c.category ? <span className="badge badge-info">{c.category}</span> : '—'}</td>
                       <td style={{ color: 'var(--text-muted)', fontSize: 12 }}>
-                        {c.createdAt ? new Date(c.createdAt).toLocaleDateString() : '—'}
+                        {c.created_at ? new Date(c.created_at).toLocaleDateString() : '—'}
+                      </td>
+                      <td>
+                        {c.status === 'pending_review' ? (
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <button className="btn btn-success" disabled={reviewing === c.id} onClick={() => moderate(c, 'approved')}>Approve</button>
+                            <button className="btn btn-warning" disabled={reviewing === c.id} onClick={() => moderate(c, 'changes_requested')}>Request changes</button>
+                            <button className="btn btn-danger" disabled={reviewing === c.id} onClick={() => moderate(c, 'rejected')}>Reject</button>
+                          </div>
+                        ) : '—'}
                       </td>
                     </tr>
                   ))}

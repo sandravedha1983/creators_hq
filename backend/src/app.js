@@ -44,7 +44,12 @@ app.use(cors({
     optionsSuccessStatus: 200
 }));
 
-app.use(express.json());
+// Preserve the exact signed bytes for payment-provider webhooks.
+app.use('/api/billing/webhook', express.raw({ type: 'application/json' }));
+// E-signature document upload accepts a bounded base64 PDF payload. Keep the
+// limit configurable and intentionally finite; production should prefer the
+// provider's multipart upload endpoint when available.
+app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || '12mb' }));
 
 app.use((req, res, next) => {
     if (process.env.NODE_ENV !== 'production') {
@@ -69,6 +74,7 @@ app.get('/health', (req, res) => {
 // Module Routes
 // ============================================================
 app.use('/api/auth', require('./modules/auth/routes'));
+app.use('/api/onboarding', require('./modules/onboarding/routes'));
 app.use('/api/verify', require('./modules/verification/routes'));
 app.use('/api/dashboard', require('./modules/dashboard/routes'));
 app.use('/api/integrations', require('./modules/integrations/routes'));
@@ -81,12 +87,20 @@ app.get('/api/test', (req, res) => {
 
 app.use('/api/creators', require('./modules/creators/routes'));
 app.use('/api/collaborations', require('./modules/collaborations/routes'));
+app.use('/api/agreements', require('./modules/collaborationLifecycle/routes'));
+app.use('/api/collaboration-payments', require('./modules/collaborationPayments/routes'));
+app.use('/api/esignatures', require('./modules/esignatures/routes'));
+app.use('/api/services', require('./modules/services/routes'));
+app.use('/api/affiliates', require('./modules/affiliates/routes'));
+app.use('/api/products', require('./modules/products/routes'));
 app.use('/api/market', require('./modules/market/routes'));
 app.use('/api/leads', require('./modules/leads/routes'));
 app.use('/api/notifications', require('./modules/notifications/routes'));
 app.use('/api/feedback', require('./modules/feedback/routes'));
 app.use('/api/analytics', require('./modules/analytics/routes'));
 app.use('/api/billing', require('./modules/billing/routes'));
+app.use('/api/subscriptions', require('./modules/subscriptions/routes'));
+app.use('/api/financial', require('./modules/financial/routes'));
 app.use('/api/waitlist', require('./modules/waitlist/routes'));
 app.use('/uploads', express.static('uploads'));
 // app.use('/automation', require('./modules/automation/routes')); // Disable if Redis is not running

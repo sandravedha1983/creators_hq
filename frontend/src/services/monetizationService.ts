@@ -1,0 +1,12 @@
+import API from './api';
+export const getAffiliateOpportunities = async () => (await API.get('/api/affiliates')).data;
+export const getMyAffiliateApplications = async () => (await API.get('/api/affiliates/mine')).data;
+export const createAffiliateOpportunity = async (payload: Record<string, unknown>) => (await API.post('/api/affiliates', payload)).data;
+export const applyToAffiliate = async (id: string, note: string) => (await API.post(`/api/affiliates/${id}/apply`, { note })).data;
+export const getProducts = async () => (await API.get('/api/products')).data;
+export const getMyProducts = async () => (await API.get('/api/products/mine')).data;
+export const createProduct = async (payload: Record<string, unknown>) => (await API.post('/api/products', payload)).data;
+export const orderProduct = async (id: string) => (await API.post(`/api/products/${id}/orders`)).data;
+export const createPaymentIntent = async (payload: Record<string, unknown>, idempotencyKey: string) => (await API.post('/api/billing/create-intent', payload, { headers: { 'Idempotency-Key': idempotencyKey } })).data;
+export const verifyPayment = async (paymentToken: string) => (await API.post('/api/billing/pay', { paymentToken })).data;
+export const downloadProduct = async (orderId: string) => (await API.get(`/api/financial/products/orders/${orderId}/download`)).data;

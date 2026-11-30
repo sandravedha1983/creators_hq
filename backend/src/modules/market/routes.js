@@ -1,9 +1,24 @@
 const express = require('express');
+const crypto = require('crypto');
 const router = express.Router();
 const { authenticate, authorize } = require('../../middleware/auth');
 const { requireVerified } = require('../../middleware/requireVerified');
 const { supabase } = require('../../config/supabase');
 const { createNotification } = require('../notifications/controllers');
+
+const CAMPAIGN_EDITABLE_STATUSES = ['draft', 'changes_requested', 'rejected'];
+const CAMPAIGN_REVIEW_STATUSES = ['approved', 'rejected', 'changes_requested'];
+const hashTerms = terms => crypto.createHash('sha256').update(JSON.stringify(terms || {})).digest('hex');
+
+const validateCampaignInput = (body = {}) => {
+  const errors = [];
+  for (const field of ['title', 'description', 'budget']) {
+    if (typeof body[field] !== 'string' || body[field].trim().length < 3) errors.push(`${field} is required`);
+  }
+  if (body.deadline && Number.isNaN(Date.parse(body.deadline))) errors.push('deadline must be a valid date');
+  if (body.deadline && new Date(body.deadline) <= new Date()) errors.push('deadline must be in the future');
+  return errors;
+};
 
 const getProfilesById = async (ids, includeEmail = false) => {
   const uniqueIds = [...new Set(ids.filter(Boolean).map(String))];
@@ -126,6 +141,7 @@ router.get('/campaign/:id', async (req, res, next) => {
           created_at
         `)
         .eq('id', req.params.id)
+        .in('status', ['open', 'active'])
         .single();
 
       if (error || !campaign) return res.status(404).json({ success: false, message: 'Campaign not found' });
@@ -140,9 +156,8 @@ router.get('/campaign/:id', async (req, res, next) => {
 router.post('/campaign', authenticate, authorize('brand', 'admin'), requireVerified, async (req, res, next) => {
   try {
     const { title, description, budget, niche, deliverables, requirements, deadline, image } = req.body;
-    if (!title || !description || !budget) {
-      return res.status(400).json({ success: false, message: 'title, description and budget are required' });
-    }
+    const validationErrors = validateCampaignInput(req.body);
+    if (validationErrors.length) return res.status(400).json({ success: false, message: 'Campaign validation failed', errors: validationErrors });
 
     const { data: campaign, error } = await req.supabase
         .from('campaigns')
@@ -153,9 +168,11 @@ router.post('/campaign', authenticate, authorize('brand', 'admin'), requireVerif
           budget,
           niche: niche || '',
           deliverables: deliverables ? [String(deliverables)] : [],
+          requirements: requirements || '',
           deadline: deadline || null,
           image: image || '',
-          status: 'open'
+          // Brands always create a draft. Only an admin review can publish it.
+          status: 'draft'
         })
         .select()
         .single();
@@ -183,13 +200,25 @@ router.put('/campaign/:id', authenticate, authorize('brand', 'admin'), requireVe
         return res.status(403).json({ success: false, message: 'Not authorized' });
       }
 
-      const allowed = ['title', 'description', 'budget', 'niche', 'deadline', 'image', 'status'];
+      if (req.user.role !== 'admin' && !CAMPAIGN_EDITABLE_STATUSES.includes(existing.status)) {
+        return res.status(409).json({ success: false, message: 'Only draft or revision-requested campaigns can be edited.' });
+      }
+      const validationErrors = validateCampaignInput({ ...existing, ...req.body });
+      if (validationErrors.length) return res.status(400).json({ success: false, message: 'Campaign validation failed', errors: validationErrors });
+      const allowed = ['title', 'description', 'budget', 'niche', 'requirements', 'deadline', 'image'];
       const updates = {};
       allowed.forEach(field => {
         if (req.body[field] !== undefined) updates[field] = req.body[field];
       });
       if (req.body.deliverables !== undefined) {
         updates.deliverables = req.body.deliverables ? [String(req.body.deliverables)] : [];
+      }
+      if (req.body.status !== undefined) {
+        if (req.user.role !== 'admin' && !((existing.status === 'open' && req.body.status === 'paused') || (existing.status === 'paused' && req.body.status === 'open'))) {
+          return res.status(403).json({ success: false, message: 'Campaign publication status is controlled by moderation.' });
+        }
+        if (!['open', 'paused'].includes(req.body.status)) return res.status(400).json({ success: false, message: 'Invalid campaign status transition.' });
+        updates.status = req.body.status;
       }
 
       const { data: updated, error: updateErr } = await req.supabase
@@ -205,6 +234,21 @@ router.put('/campaign/:id', authenticate, authorize('brand', 'admin'), requireVe
   } catch (err) {
     next(err);
   }
+});
+
+// Brand: submit a draft or requested revision for admin moderation.
+router.post('/campaign/:id/submit-review', authenticate, authorize('brand'), requireVerified, async (req, res, next) => {
+  try {
+    const { data: existing, error: fetchErr } = await req.supabase.from('campaigns').select('*').eq('id', req.params.id).single();
+    if (fetchErr || !existing) return res.status(404).json({ success: false, message: 'Campaign not found' });
+    if (String(existing.brand_id) !== String(req.user.id)) return res.status(403).json({ success: false, message: 'Not authorized' });
+    if (!CAMPAIGN_EDITABLE_STATUSES.includes(existing.status)) return res.status(409).json({ success: false, message: 'Campaign is not eligible for submission.' });
+    const errors = validateCampaignInput(existing);
+    if (errors.length) return res.status(400).json({ success: false, message: 'Campaign validation failed', errors });
+    const { data: campaign, error } = await req.supabase.from('campaigns').update({ status: 'pending_review' }).eq('id', existing.id).select().single();
+    if (error) throw error;
+    return res.json({ success: true, data: serializeCampaign(campaign) });
+  } catch (err) { next(err); }
 });
 
 // ─── Brand: delete own campaign ───────────────────────────────────────────────
@@ -331,8 +375,8 @@ router.get('/campaign/:id/applications', authenticate, authorize('brand', 'admin
 router.patch('/campaign/:id/application/:appId', authenticate, authorize('brand', 'admin'), requireVerified, async (req, res, next) => {
   try {
     const { status } = req.body;
-    if (!['approved', 'rejected'].includes(status)) {
-      return res.status(400).json({ success: false, message: 'status must be approved or rejected' });
+    if (!['approved', 'selected', 'rejected'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'status must be approved, selected or rejected' });
     }
 
     const { data: campaign, error: campErr } = await req.supabase
@@ -356,6 +400,29 @@ router.patch('/campaign/:id/application/:appId', authenticate, authorize('brand'
         .single();
 
       if (appErr || !application) return res.status(404).json({ success: false, message: 'Application not found' });
+
+      if (status === 'selected') {
+        const terms = { budget: campaign.budget, deliverables: campaign.deliverables || [], deadline: campaign.deadline };
+        const { data: agreement, error: agreementError } = await req.supabase.from('collaboration_agreements').insert({
+          campaign_id: campaign.id,
+          application_id: application.id,
+          brand_id: campaign.brand_id,
+          creator_id: application.creator_id,
+          title: `${campaign.title} agreement`,
+          terms,
+          terms_version: 1,
+          terms_hash: hashTerms(terms)
+        }).select().single();
+        if (agreementError) {
+          // A second selection is a conflict, never a silent duplicate.
+          if (agreementError.code === '23505') return res.status(409).json({ success: false, message: 'An agreement already exists for this application.' });
+          throw agreementError;
+        }
+        const { error: versionError } = await req.supabase.from('collaboration_agreement_versions').insert({ agreement_id: agreement.id, version: 1, terms, terms_hash: hashTerms(terms), changed_by: req.user.id });
+        if (versionError) throw versionError;
+        await createNotification(application.creator_id, 'You were selected', `You were selected for "${campaign.title}". Review the collaboration agreement.`, 'collaboration', '/collaborations');
+        return res.json({ success: true, data: serializeApplication(application), agreement });
+      }
 
       // Notify Creator
       await createNotification(
@@ -398,3 +465,4 @@ router.get('/my-applications', authenticate, authorize('creator'), async (req, r
 });
 
 module.exports = router;
+module.exports.validateCampaignInput = validateCampaignInput;

@@ -1,0 +1,15 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SELECT extensions.plan(10);
+SELECT extensions.ok((SELECT relrowsecurity FROM pg_class WHERE oid = 'public.collaboration_payment_milestones'::regclass), 'collaboration milestones have RLS');
+SELECT extensions.ok((SELECT relrowsecurity FROM pg_class WHERE oid = 'public.payout_allocations'::regclass), 'payout allocations have RLS');
+SELECT extensions.ok(NOT has_function_privilege('authenticated', 'public.create_payout_request_atomic(uuid,numeric,text)', 'EXECUTE'), 'authenticated clients cannot allocate payouts');
+SELECT extensions.ok(has_function_privilege('service_role', 'public.create_payout_request_atomic(uuid,numeric,text)', 'EXECUTE'), 'only the service role can allocate payouts');
+SELECT extensions.ok((SELECT relrowsecurity FROM pg_class WHERE oid = 'public.onboarding_steps'::regclass), 'onboarding steps have RLS');
+SELECT extensions.ok((SELECT relrowsecurity FROM pg_class WHERE oid = 'public.esignature_requests'::regclass), 'signature requests have RLS');
+SELECT extensions.ok((SELECT relrowsecurity FROM pg_class WHERE oid = 'public.revenue_snapshots'::regclass), 'revenue snapshots have RLS');
+SELECT extensions.ok(EXISTS (SELECT 1 FROM storage.buckets WHERE id = 'signed_documents' AND public = false), 'signed documents are private');
+SELECT extensions.ok(EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'revenue_snapshots_immutable'), 'revenue snapshots have an immutability trigger');
+SELECT extensions.ok(has_function_privilege('service_role', 'public.create_revenue_snapshots_for_date(date)', 'EXECUTE'), 'only the service role can create revenue snapshots');
+SELECT extensions.finish();
+ROLLBACK;

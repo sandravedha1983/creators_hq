@@ -1,4 +1,5 @@
 const { supabase } = require('../../config/supabase');
+const { createNotification } = require('../notifications/controllers');
 
 const getAllUsers = async (req, res, next) => {
   try {
@@ -156,4 +157,36 @@ const getLeads = async (req, res, next) => {
   }
 };
 
-module.exports = { getAllUsers, deleteUser, blockUser, getCampaigns, getLeads };
+const reviewCampaign = async (req, res, next) => {
+  try {
+    const { decision, feedback = '' } = req.body || {};
+    if (!['approved', 'rejected', 'changes_requested'].includes(decision)) {
+      return res.status(400).json({ success: false, message: 'decision must be approved, rejected or changes_requested' });
+    }
+    const { data: campaign, error: campaignError } = await supabase.from('campaigns').select('id, brand_id, title, status').eq('id', req.params.id).maybeSingle();
+    if (campaignError) throw campaignError;
+    if (!campaign) return res.status(404).json({ success: false, message: 'Campaign not found' });
+    if (campaign.brand_id === req.user.id) return res.status(403).json({ success: false, message: 'An admin cannot approve their own campaign.' });
+    if (campaign.status !== 'pending_review') return res.status(409).json({ success: false, message: 'Only campaigns pending review can be moderated.' });
+
+    const nextStatus = decision === 'approved' ? 'open' : decision;
+    const { data: updated, error: updateError } = await supabase.from('campaigns').update({ status: nextStatus }).eq('id', campaign.id).eq('status', 'pending_review').select().single();
+    if (updateError) throw updateError;
+    const { error: reviewError } = await supabase.from('campaign_reviews').insert({ campaign_id: campaign.id, reviewer_id: req.user.id, decision, feedback });
+    if (reviewError) throw reviewError;
+    const { error: auditError } = await supabase.from('audit_logs').insert({ actor_id: req.user.id, action: `campaign_${decision}`, entity_type: 'campaign', entity_id: campaign.id, details: { feedback } });
+    if (auditError) throw auditError;
+    await createNotification(campaign.brand_id, `Campaign ${decision.replace('_', ' ')}`, feedback || `Your campaign "${campaign.title}" was ${decision.replace('_', ' ')}.`, 'campaign', '/campaigns');
+    return res.json({ success: true, data: updated, decision, feedback });
+  } catch (error) { return next(error); }
+};
+
+const moderate = (table, id, decision) => ({ status: decision, reviewed_by: id, reviewed_at: new Date().toISOString() });
+const getAffiliateOpportunities = async (req, res, next) => { try { const { data, error } = await supabase.from('affiliate_opportunities').select('*').order('created_at', { ascending: false }); if (error) throw error; res.json({ success: true, data: data || [] }); } catch (e) { next(e); } };
+const reviewAffiliateOpportunity = async (req, res, next) => { try { const status = req.body?.status; if (!['approved','rejected','paused'].includes(status)) return res.status(400).json({ success: false, message: 'Invalid moderation status.' }); const { data, error } = await supabase.from('affiliate_opportunities').update(moderate('affiliate_opportunities', req.user.id, status)).eq('id', req.params.id).eq('status', 'pending_review').select().single(); if (error) throw error; res.json({ success: true, data }); } catch (e) { next(e); } };
+const getDigitalProducts = async (req, res, next) => { try { const { data, error } = await supabase.from('digital_products').select('*').order('created_at', { ascending: false }); if (error) throw error; res.json({ success: true, data: data || [] }); } catch (e) { next(e); } };
+const reviewDigitalProduct = async (req, res, next) => { try { const status = req.body?.status; if (!['approved','rejected','paused'].includes(status)) return res.status(400).json({ success: false, message: 'Invalid moderation status.' }); const { data, error } = await supabase.from('digital_products').update(moderate('digital_products', req.user.id, status)).eq('id', req.params.id).eq('status', 'pending_review').select().single(); if (error) throw error; res.json({ success: true, data }); } catch (e) { next(e); } };
+const getProductOrders = async (req, res, next) => { try { const { data, error } = await supabase.from('product_orders').select('*').order('created_at', { ascending: false }); if (error) throw error; res.json({ success: true, data: data || [] }); } catch (e) { next(e); } };
+const getPaymentRecords = async (req, res, next) => { try { const { data, error } = await supabase.from('payment_records').select('*').order('created_at', { ascending: false }); if (error) throw error; res.json({ success: true, data: data || [] }); } catch (e) { next(e); } };
+
+module.exports = { getAllUsers, deleteUser, blockUser, getCampaigns, getLeads, reviewCampaign, getAffiliateOpportunities, reviewAffiliateOpportunity, getDigitalProducts, reviewDigitalProduct, getProductOrders, getPaymentRecords };

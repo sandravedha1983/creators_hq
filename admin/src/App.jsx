@@ -13,6 +13,7 @@ import AnalyticsPage from './pages/AnalyticsPage'
 import SettingsPage from './pages/SettingsPage'
 import VerificationCenterPage from './pages/VerificationCenterPage'
 import { getUsers } from './api'
+import OperationsPage from './pages/OperationsPage'
 
 function ProtectedLayout() {
   const { isAuthenticated, isInitializing } = useAuth()
@@ -40,6 +41,7 @@ function ProtectedLayout() {
           <Route path="/leads"         element={<LeadsPage />} />
           <Route path="/analytics"     element={<AnalyticsPage />} />
           <Route path="/settings"      element={<SettingsPage />} />
+          <Route path="/operations"    element={<OperationsPage />} />
           <Route path="*"              element={<Navigate to="/" replace />} />
         </Routes>
       </main>

@@ -13,7 +13,7 @@ import { cn } from '@/utils/cn';
 import { toast } from 'react-hot-toast';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useNavigate } from 'react-router-dom';
-import { deleteCampaign, updateCampaign } from '@/services/campaignService';
+import { deleteCampaign, updateCampaign, submitCampaignForReview } from '@/services/campaignService';
 
 export default function Campaigns() {
     const { campaigns, addCampaign, campaignsLoading, refreshCampaigns } = useAppContext();
@@ -39,7 +39,7 @@ export default function Campaigns() {
             await addCampaign(newCampaign);
             setIsCreating(false);
             setNewCampaign({ title: '', description: '', budget: '', niche: '', image: '' });
-            toast.success('Campaign launched!', { id: toastId });
+            toast.success('Campaign saved as a draft. Submit it for admin review before publication.', { id: toastId });
         } catch (err: any) {
             toast.error(err?.response?.data?.message || 'Failed to create campaign.', { id: toastId });
         } finally {
@@ -70,9 +70,20 @@ export default function Campaigns() {
         }
     };
 
+    const handleSubmitReview = async (id: string) => {
+        const toastId = toast.loading('Submitting campaign for review...');
+        try {
+            await submitCampaignForReview(id);
+            await refreshCampaigns();
+            toast.success('Campaign submitted for admin review.', { id: toastId });
+        } catch (err: any) {
+            toast.error(err?.response?.data?.message || 'Unable to submit campaign for review.', { id: toastId });
+        }
+    };
+
     const isBrand = user?.role === 'brand' || user?.role === 'admin';
     const activeCampaigns = campaigns.filter(c => c.status === 'open' || c.status === 'paused');
-    const draftCampaigns = campaigns.filter(c => c.status === 'draft');
+    const draftCampaigns = campaigns.filter(c => ['draft', 'changes_requested', 'rejected', 'pending_review'].includes(c.status));
 
     return (
         <div className="space-y-12 animate-fade-in pb-20 max-w-7xl mx-auto">
@@ -250,11 +261,13 @@ export default function Campaigns() {
                                         <Card key={c._id} className="p-8 border-white/[0.06] bg-white/[0.02] rounded-[2.5rem]">
                                             <h4 className="text-lg font-bold text-heaven-text uppercase">{c.title}</h4>
                                             <p className="text-sm text-heaven-muted/50 mt-2">{c.description}</p>
-                                            {isBrand && (
-                                                <Button variant="primary" className="mt-6 h-10 px-6 rounded-xl text-[10px] font-bold uppercase tracking-widest" onClick={() => handleStatusChange(c._id, 'open')}>
-                                                    Publish
+                                            {isBrand && c.status !== 'pending_review' && (
+                                                <Button variant="primary" className="mt-6 h-10 px-6 rounded-xl text-[10px] font-bold uppercase tracking-widest" onClick={() => handleSubmitReview(c._id)}>
+                                                    Submit for Review
                                                 </Button>
                                             )}
+                                            {c.status === 'pending_review' && <p className="mt-6 text-[10px] font-bold uppercase tracking-widest text-amber-400">Awaiting admin review</p>}
+                                            {c.status === 'changes_requested' && <p className="mt-3 text-[10px] font-bold uppercase tracking-widest text-rose-300">Revision requested — edit and resubmit</p>}
                                         </Card>
                                     ))}
                                 </div>

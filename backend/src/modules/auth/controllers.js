@@ -16,7 +16,7 @@ const getProfile = async (req, res, next) => {
 
 const updateProfile = async (req, res, next) => {
   try {
-    const allowed = ['name', 'avatar', 'is_onboarded', 'social_handle'];
+    const allowed = ['name', 'avatar', 'social_handle'];
     const updates = {};
     for (const field of allowed) {
       if (req.body[field] !== undefined) updates[field] = req.body[field];
