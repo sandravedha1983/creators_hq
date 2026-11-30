@@ -1,3 +1,6 @@
+const { supabase } = require('../../config/supabase');
+const { syncOnboarding } = require('../onboarding/completion');
+
 const getProfile = async (req, res, next) => {
   try {
     const { data: profile, error } = await req.supabase
@@ -31,7 +34,8 @@ const updateProfile = async (req, res, next) => {
 
     if (error) throw error;
     if (!profile) return res.status(404).json({ success: false, message: 'User not found' });
-    return res.json({ success: true, data: profile });
+    const onboarding = req.user.role === 'admin' ? { isOnboarded: true } : await syncOnboarding(req.user.id, req.user.role, supabase);
+    return res.json({ success: true, data: profile, onboarding });
   } catch (error) {
     return next(error);
   }

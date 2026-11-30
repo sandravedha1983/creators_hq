@@ -1,3 +1,13 @@
+const { supabase } = require('../../config/supabase');
+const { syncOnboarding } = require('../onboarding/completion');
+
+const serializeBrandProfile = profile => profile ? ({
+  ...profile,
+  companyName: profile.company_name,
+  createdAt: profile.created_at,
+  updatedAt: profile.updated_at
+}) : profile;
+
 const getMyBrandProfile = async (req, res, next) => {
   try {
     const { data: profile, error } = await req.supabase
@@ -6,7 +16,7 @@ const getMyBrandProfile = async (req, res, next) => {
       .eq('user_id', req.user.id)
       .maybeSingle();
     if (error) throw error;
-    if (profile) return res.json({ success: true, data: profile });
+    if (profile) return res.json({ success: true, data: serializeBrandProfile(profile) });
 
     const { data: created, error: createError } = await req.supabase
       .from('brand_profiles')
@@ -14,7 +24,7 @@ const getMyBrandProfile = async (req, res, next) => {
       .select()
       .single();
     if (createError) throw createError;
-    return res.json({ success: true, data: created });
+    return res.json({ success: true, data: serializeBrandProfile(created) });
   } catch (error) {
     return next(error);
   }
@@ -44,10 +54,11 @@ const updateMyBrandProfile = async (req, res, next) => {
       .select()
       .single();
     if (error) throw error;
-    return res.json({ success: true, data: profile });
+    const onboarding = await syncOnboarding(req.user.id, req.user.role, supabase);
+    return res.json({ success: true, data: serializeBrandProfile(profile), onboarding });
   } catch (error) {
     return next(error);
   }
 };
 
-module.exports = { getMyBrandProfile, updateMyBrandProfile };
+module.exports = { getMyBrandProfile, updateMyBrandProfile, serializeBrandProfile };
